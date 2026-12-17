@@ -1,8 +1,3 @@
-
-const API_BASE_URL = (
-  import.meta.env.VITE_API_BASE_URL || ''
-).replace(/\/$/, '')
-
 export interface AccessibilityReport {
   id: number
   title: string
@@ -14,7 +9,7 @@ export interface AccessibilityReport {
   created_at: string
 }
 
-export interface ReportCreate {
+export interface CreateReportInput {
   title: string
   category: string
   description: string
@@ -22,42 +17,48 @@ export interface ReportCreate {
   longitude: number
 }
 
-export async function checkBackend() {
-  const response = await fetch(`${API_BASE_URL}/api/health`)
+interface ReportsResponse {
+  total: number
+  reports: AccessibilityReport[]
+}
 
+interface CreateReportResponse {
+  message: string
+  report: AccessibilityReport
+}
+
+const API_BASE = '/api'
+
+async function parseResponse<T>(response: Response): Promise<T> {
   if (!response.ok) {
-    throw new Error('Backend connection failed')
+    throw new Error(`API request failed with status ${response.status}`)
   }
 
-  return response.json()
+  return response.json() as Promise<T>
+}
+
+export async function checkBackend(): Promise<void> {
+  await parseResponse<{ status: string }>(await fetch(`${API_BASE}/health`))
 }
 
 export async function getReports(): Promise<AccessibilityReport[]> {
-  const response = await fetch(`${API_BASE_URL}/api/reports/`)
-
-  if (!response.ok) {
-    throw new Error('Could not fetch reports')
-  }
-
-  const data = await response.json()
+  const data = await parseResponse<ReportsResponse>(
+    await fetch(`${API_BASE}/reports/`)
+  )
   return data.reports
 }
 
 export async function createReport(
-  report: ReportCreate
+  report: CreateReportInput
 ): Promise<AccessibilityReport> {
-  const response = await fetch(`${API_BASE_URL}/api/reports/`, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify(report),
-  })
-
-  if (!response.ok) {
-    throw new Error('Could not create report')
-  }
-
-  const data = await response.json()
+  const data = await parseResponse<CreateReportResponse>(
+    await fetch(`${API_BASE}/reports/`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(report),
+    })
+  )
   return data.report
 }
